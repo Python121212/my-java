@@ -225,6 +225,21 @@ class Version(
 
     fun getRenderer(): String = versionConfig.renderer.getValueOrDefault(RendererSettings.renderer.getValue())
 
+    /**
+     * 该版本是否仍需要固定管线（FPE）模拟
+     *
+     * 1.17 起 Minecraft 要求核心配置，不再依赖固定管线；此时 SFPEW 兼容层只是多余的翻译层
+     */
+    fun requiresLegacyFpe(): Boolean {
+        val raw = getVersionInfo()?.minecraftVersion ?: return true
+        val numbers = raw.split('.', '-', '_')
+            .mapNotNull { part -> part.takeWhile { char -> char.isDigit() }.toIntOrNull() }
+        if (numbers.isEmpty()) return true
+        val major = numbers[0]
+        val minor = numbers.getOrNull(1) ?: 0
+        return major < 2 && minor < 17
+    }
+
     fun isSfpewPluginLayerEnabled(): Boolean = versionConfig.isSfpewPluginLayerEnabled()
 
     fun isSfpewRelaxedContextEnabled(): Boolean = versionConfig.isSfpewRelaxedContextEnabled()

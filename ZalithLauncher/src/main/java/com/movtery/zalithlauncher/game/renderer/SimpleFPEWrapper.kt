@@ -23,6 +23,7 @@ import com.movtery.zalithlauncher.game.version.installed.Version
 import com.movtery.zalithlauncher.game.version.mod.LocalMod
 import com.movtery.zalithlauncher.game.version.mod.isEnabled
 import com.movtery.zalithlauncher.path.PathManager
+import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.utils.logging.Logger
 
 private const val TAG = "SimpleFPEWrapper"
@@ -53,9 +54,21 @@ fun isSfpewEnabledFor(
     renderer: RendererInterface,
     version: Version,
     launchConfig: RendererLaunchConfig? = null
-): Boolean =
-    !version.fpeEmulatorModDetected &&
-        (launchConfig?.sfpewLayerEnabled ?: isSfpewConfiguredFor(renderer, version))
+): Boolean {
+    if (version.fpeEmulatorModDetected) return false
+    val configured = launchConfig?.sfpewLayerEnabled ?: isSfpewConfiguredFor(renderer, version)
+    if (!configured) return false
+    //单一翻译层模式：不需要 FPE 的版本不再叠加兼容层，避免渲染路径上的多重翻译
+    if (RendererSettings.singleTranslationLayer.getValue() && !version.requiresLegacyFpe()) {
+        Logger.info(
+            TAG,
+            "Single translation layer mode is enabled. Skipping the SFPEW compatibility layer for " +
+                "${version.getVersionName()}, it is no longer required from Minecraft 1.17"
+        )
+        return false
+    }
+    return true
+}
 
 /**
  * 检测 [mods] 中已启用的 FPE 模拟模组
