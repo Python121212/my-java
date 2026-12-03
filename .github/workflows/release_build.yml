@@ -44,19 +44,10 @@ jobs:
 
       - name: Organize artifacts
         run: |
-          mkdir -p ./apks ./mappings
+          mkdir -p ./apks
           find ./artifacts -name "*.apk" -type f -exec cp -v {} ./apks/ \;
 
-          version="${{ inputs.tag }}"
-          version="${version#v}"
-          for dir in ./artifacts/mapping*; do
-            [ -d "$dir" ] || continue
-            arch="${dir##*mapping (}"
-            arch="${arch%)}"
-            cp "$dir/mapping.txt" "./mappings/ZalithLauncher-${version}-mapping-${arch}.txt"
-          done
-
-          echo "APK: $(ls ./apks | wc -l) 件 / mapping: $(ls ./mappings | wc -l) 件"
+          echo "APK: $(ls ./apks | wc -l) 件"
           ls -la ./apks
 
       - name: Upload to release
@@ -68,7 +59,6 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             ./apks/*.apk
-            ./mappings/*.txt
           body: |
             Zalith Launcher 2 ${{ inputs.tag }}（Release / 署名付きビルド）
 
@@ -84,4 +74,3 @@ jobs:
             | `*-x86_64.apk` / `*-x86.apk` | エミュレータ |
 
             ※ 法務文書（利用規約・プライバシーポリシー）は非公開リポジトリ由来のため未同梱です。その場合、起動時の同意画面はスキップされます。
-            ※ `mapping-*.txt` は R8 のマッピングファイル（クラッシュ解析用）です。
