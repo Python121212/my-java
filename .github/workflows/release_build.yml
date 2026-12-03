@@ -1,0 +1,87 @@
+name: Release Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "リリースタグ（例: v2.9）"
+        required: true
+        default: "v2.9"
+      prerelease:
+        description: "プレリリースとして公開する"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  Build:
+    uses: ./.github/workflows/build.yml
+    with:
+      variant: Release
+    secrets:
+      KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+      STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+      OAUTH_CLIENT_ID: ${{ secrets.OAUTH_CLIENT_ID }}
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+      LEGAL_DOCS_TOKEN: ${{ secrets.LEGAL_DOCS_TOKEN }}
+
+  Publish:
+    needs: Build
+    runs-on: ubuntu-latest
+    if: success()
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: ./artifacts
+
+      - name: Organize artifacts
+        run: |
+          mkdir -p ./apks ./mappings
+          find ./artifacts -name "*.apk" -type f -exec cp -v {} ./apks/ \;
+
+          version="${{ inputs.tag }}"
+          version="${version#v}"
+          for dir in ./artifacts/mapping*; do
+            [ -d "$dir" ] || continue
+            arch="${dir##*mapping (}"
+            arch="${arch%)}"
+            cp "$dir/mapping.txt" "./mappings/ZalithLauncher-${version}-mapping-${arch}.txt"
+          done
+
+          echo "APK: $(ls ./apks | wc -l) 件 / mapping: $(ls ./mappings | wc -l) 件"
+          ls -la ./apks
+
+      - name: Upload to release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ inputs.tag }}
+          name: "Zalith Launcher 2 ${{ inputs.tag }}"
+          prerelease: ${{ inputs.prerelease }}
+          fail_on_unmatched_files: true
+          files: |
+            ./apks/*.apk
+            ./mappings/*.txt
+          body: |
+            Zalith Launcher 2 ${{ inputs.tag }}（Release / 署名付きビルド）
+
+            - ベース: [ZalithLauncher2](https://github.com/ZalithLauncher/ZalithLauncher2) + 日本語化ドキュメント
+            - ビルド: GitHub Actions `Release Build`（variant: Release、R8 有効）
+            - 署名: 本リポジトリのリリース鍵（`zalith_launcher.jks` / alias `movtery_zalith`）
+
+            | ファイル | 対象 |
+            | --- | --- |
+            | `ZalithLauncher-*.apk`（ABI なし） | 全 ABI（ユニバーサル） |
+            | `*-arm64-v8a.apk` | 実機（arm64-v8a） |
+            | `*-armeabi-v7a.apk` | 32bit ARM |
+            | `*-x86_64.apk` / `*-x86.apk` | エミュレータ |
+
+            ※ 法務文書（利用規約・プライバシーポリシー）は非公開リポジトリ由来のため未同梱です。その場合、起動時の同意画面はスキップされます。
+            ※ `mapping-*.txt` は R8 のマッピングファイル（クラッシュ解析用）です。
