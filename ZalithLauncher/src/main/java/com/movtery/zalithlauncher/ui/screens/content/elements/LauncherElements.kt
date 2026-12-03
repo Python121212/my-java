@@ -112,6 +112,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import java.io.File
 
+/** 动态背景图的重绘间隔：约 30fps */
+private const val ANIMATED_IMAGE_TICK_INTERVAL_NANOS = 1_000_000_000L / 30L
+
 @Parcelize
 sealed interface QuickPlay : Parcelable {
     /** 快速启动游玩存档  仅支持 1.20+ 23w14a+ */
@@ -648,8 +651,14 @@ private fun BackgroundImage(
     val frameTick = remember { mutableIntStateOf(0) }
     if (isAnimated) {
         LaunchedEffect(Unit) {
+            var lastTickNanos = Long.MIN_VALUE
             while (isActive) {
-                withFrameNanos { }
+                val frameNanos = withFrameNanos { it }
+                //GIF 自身帧率很低，限制重绘节拍可避免高刷新率屏幕上无谓的逐帧重绘耗电
+                if (lastTickNanos != Long.MIN_VALUE &&
+                    frameNanos - lastTickNanos < ANIMATED_IMAGE_TICK_INTERVAL_NANOS
+                ) continue
+                lastTickNanos = frameNanos
                 frameTick.intValue++
             }
         }

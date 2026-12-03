@@ -65,6 +65,9 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Matrix as ComposeMatrix
 
+/** 背景模糊采样的最小帧间隔：60fps（高刷新率屏幕上避免逐帧重采样） */
+private const val CAPTURE_FRAME_INTERVAL_NANOS = 1_000_000_000L / 60L - 2_000_000L
+
 /**
  * 背景毛玻璃效果：在元素内容下方对齐绘制启动器背景的预模糊结果
  * @param enabled 是否应用模糊效果
@@ -430,9 +433,15 @@ private class BackgroundCaptureNode(
         if (recordContent && Build.VERSION.SDK_INT < 31) {
             if (captureJob?.isActive == true) return
             captureJob = coroutineScope.launch {
+                var lastCaptureNanos = Long.MIN_VALUE
                 while (currentCoroutineContext().isActive) {
                     //与界面帧时钟同步；耗时工作自然跳过中间帧，但不主动降低目标帧率。
-                    withFrameNanos { }
+                    val frameNanos = withFrameNanos { it }
+                    //背景模糊无需跟随高刷新率屏幕逐帧重采样，限制在 60fps 以内以节省电量
+                    if (lastCaptureNanos != Long.MIN_VALUE &&
+                        frameNanos - lastCaptureNanos < CAPTURE_FRAME_INTERVAL_NANOS
+                    ) continue
+                    lastCaptureNanos = frameNanos
                     if (store.isValid && store.captureLayer != null) {
                         store.captureGlassFrame(sampledBlurRadiusPx)
                     }
