@@ -28,6 +28,13 @@ object RendererSettings : SettingsRegistry() {
     val renderer = stringSetting("renderer", "")
 
     /**
+     * 仅使用单一翻译层：不把兼容层叠加在渲染器之上，避免“多重翻译”带来的额外开销
+     *
+     * 开启后，只有仍需要固定管线模拟（FPE，1.16 及更早）的版本才会启用 SFPEW 兼容层
+     */
+    val singleTranslationLayer = boolSetting("singleTranslationLayer", true)
+
+    /**
      * 为渲染器插件叠加 SFPEW 兼容层
      */
     val sfpewPluginLayer = boolSetting("sfpewPluginLayer", false)

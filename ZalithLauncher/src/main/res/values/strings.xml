@@ -1936,6 +1936,10 @@
     <string name="settings_renderer_max_refresh_rate_title">Request Max Refresh Rate</string>
     <!-- Summary of the request max refresh rate switch in the Renderer settings tab -->
     <string name="settings_renderer_max_refresh_rate_summary">Request the display to switch to the highest refresh rate supported at the current resolution, lifting the frame rate cap on some devices</string>
+    <!-- Switch title in the Renderer settings tab keeping a single translation layer (no stacked compatibility layers) -->
+    <string name="settings_renderer_single_translation_layer_title">Single Translation Layer</string>
+    <!-- Summary of the single translation layer switch in the Renderer settings tab -->
+    <string name="settings_renderer_single_translation_layer_summary">Do not stack the SFPEW compatibility layer on top of the renderer. Versions that no longer need fixed-function emulation (1.17 and newer) go straight through the renderer, avoiding an extra translation step</string>
     <!-- Switch title in the Renderer settings tab to log converted shader code to a file -->
     <string name="settings_renderer_shader_dump_title">Shader Logging</string>
     <!-- Summary of the shader logging switch in the Renderer settings tab -->
