@@ -28,6 +28,7 @@ import android.graphics.SurfaceTexture
 import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.SystemClock
 import android.view.Display
 import android.view.InputDevice
@@ -1027,7 +1028,8 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
     /** 应用“请求最高刷新率”策略 */
     fun applyMaxRefreshRatePolicy() {
         val display = currentDisplay() ?: return
-        if (!RendererSettings.requestMaxRefreshRate.getValue()) {
+        //设置已关闭，或系统处于省电模式时，不请求最高刷新率（回落系统自适应刷新以延长续航）
+        if (!RendererSettings.requestMaxRefreshRate.getValue() || isSystemPowerSaveMode()) {
             requestedRefreshRate = 0f
             setPreferredDisplayModeId(0)
             return
@@ -1035,6 +1037,12 @@ class VMActivity : BaseAppCompatActivity(), SurfaceTextureListener {
         val best = maxRefreshRateMode(display)
         requestedRefreshRate = best.refreshRate
         setPreferredDisplayModeId(best.modeId)
+    }
+
+    /** 系统是否处于省电模式 */
+    private fun isSystemPowerSaveMode(): Boolean {
+        val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return false
+        return powerManager.isPowerSaveMode
     }
 
     /** 当前关联的 Display；API 30 前走已废弃的 getDefaultDisplay */

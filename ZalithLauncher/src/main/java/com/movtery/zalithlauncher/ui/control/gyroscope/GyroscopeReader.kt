@@ -28,6 +28,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
 
 /**
@@ -113,8 +116,11 @@ private fun GyroscopeReaderMain(
         angleBuffer.forEach { it.fill(0f) }
     }
 
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     DisposableEffect(Unit) {
         resetBuffer()
+        val lifecycle = lifecycleOwner.lifecycle
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
                 var x = event.values[0] * sensitivity
@@ -151,10 +157,32 @@ private fun GyroscopeReaderMain(
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
         }
 
-        sensorManager.registerListener(listener, gyroscopeSensor, sampleRate)
+        //仅在界面处于前台时注册传感器：退至后台（或息屏）立即注销，避免持续采样耗电
+        fun register() {
+            val sensor = gyroscopeSensor ?: return
+            sensorManager.registerListener(listener, sensor, sampleRate)
+        }
+
+        fun unregister() {
+            sensorManager.unregisterListener(listener)
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> {
+                    resetBuffer()
+                    register()
+                }
+                Lifecycle.Event.ON_STOP -> unregister()
+                else -> {}
+            }
+        }
+        lifecycle.addObserver(observer)
+        if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) register()
 
         onDispose {
-            sensorManager.unregisterListener(listener)
+            lifecycle.removeObserver(observer)
+            unregister()
         }
     }
 }

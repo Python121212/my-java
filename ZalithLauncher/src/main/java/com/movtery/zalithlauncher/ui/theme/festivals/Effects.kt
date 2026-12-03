@@ -25,6 +25,7 @@ import android.database.ContentObserver
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.view.Display
 import android.view.TextureView
@@ -55,6 +56,8 @@ fun FestivalEffects(
 
     val isDark = isLauncherInDarkTheme()
     if (rememberAnimationsRemoved()) return
+    //系统省电模式下暂停装饰性特效渲染，避免持续占用 GPU
+    if (rememberPowerSaveMode()) return
 
     val inForeground = rememberInForeground()
 
@@ -143,6 +146,31 @@ private fun rememberAnimationsRemoved(): Boolean {
             context.contentResolver.unregisterContentObserver(observer)
         }
     }.value
+}
+
+/**
+ * @return 系统当前是否处于省电模式（随界面回到前台刷新）
+ */
+@Composable
+private fun rememberPowerSaveMode(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    return produceState(initialValue = readPowerSaveMode(context), context, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START, Lifecycle.Event.ON_RESUME -> value = readPowerSaveMode(context)
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        awaitDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }.value
+}
+
+private fun readPowerSaveMode(context: Context): Boolean {
+    return (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
 }
 
 private fun readAnimationsRemoved(context: Context): Boolean {
